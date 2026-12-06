@@ -124,6 +124,38 @@ az containerapp show -g <resourceGroup> -n <backendAppName> --query "properties.
 az containerapp show -g <resourceGroup> -n <backendAppName> --query "properties.template.containers[0].env[?name=='BIAN_API_BASE_URL'].value" -o tsv
 ```
 
+### 3.6 Backend health environment drift
+The December 6, 2026 drift check observed `MANAGEMENT_ENDPOINT_HEALTH_ENABLED=true`
+and `MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE=health,info` in the live backend,
+but neither is declared in Terraform. The application already exposes `health,info`,
+and the Terraform startup and readiness probes both use `/actuator/health` on port
+8080. No outage was identified, and the origin of the live settings is unknown;
+the presence of matching values in the chaos rollback script does not prove it ran.
+
+**Provisional decision:** preserve both observed values; do not remove them solely
+because Terraform omits them. If the service owner confirms they are intended,
+declare both values in `infra/terraform/main.tf` so Terraform reflects the live
+configuration. Do not reconcile production until the checks below are completed
+and the change is approved.
+
+1. Read the current backend revision, the two environment values and probe settings,
+   then check `/actuator/health`, replica readiness, and probe failures without
+   changing the app. Review Container App revision and Azure activity history and
+   deployment records; record any evidence of the change, or that its origin remains
+   unknown. Do not infer the actor from the rollback script.
+2. In a safe environment using the same image and profile, verify health endpoint
+   responses and startup/readiness probes with the observed values. If removal is
+   proposed instead, also verify them with both variables absent before seeking
+   approval for a controlled removal.
+3. Generate a Terraform plan against the correct environment and remote state.
+   Review the backend changes and any other planned changes, particularly environment
+   variables and revision replacement; stop if the plan would remove the observed
+   values unexpectedly or includes unrelated changes. Treat plan files as sensitive.
+4. After approval, roll out safely and verify the new revision, probe health,
+   `/actuator/health`, and application availability; monitor for regressions and
+   roll back if necessary. The CD workflow runs `azd up` on eligible deployment
+   branch pushes, so coordinate deployments until the plan has been reviewed.
+
 ---
 
 ## Phase 4: Resource Health
