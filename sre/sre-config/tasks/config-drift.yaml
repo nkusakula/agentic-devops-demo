@@ -50,7 +50,7 @@ spec:
        Report each matched field, confirmed mismatch and check not possible;
        this targeted check is not a full Terraform state refresh/plan.
 
-    5. For a confirmed mismatch, check equivalent open GitHub issues first.
-       Comment with new evidence on a matching issue instead of opening a
-       duplicate. Otherwise, use the incident-handler workflow to create an
-       issue with source references and recommended fixes. Do not change Azure.
+    5. For a confirmed mismatch, read equivalent open GitHub issues and link
+       a matching issue in the report. If none exists, report the evidence,
+       source references, and recommended fix so a human can file an issue.
+       Do not create or comment on issues in this read-only scheduled run.
