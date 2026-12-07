@@ -6,16 +6,27 @@ spec:
   cronExpression: "0 */6 * * *"
   agent: ""
   agentPrompt: |
-    Check for configuration drift in the Three Rivers Bank deployment:
+    Check for configuration drift in the Three Rivers Bank deployment.
+    Read-only: do not change Azure resources or schedule another run.
+    Scope to rg-three-rivers-demo in subscription
+    f4d151f5-3b92-4dfb-91f4-c914e8ff9e57. Discover backend and frontend
+    Container Apps by azd-service-name tags, rather than assuming app names.
+    Read infra/terraform/main.tf, variables.tf, and azure.yaml for expected
+    values. Report missing apps or inaccessible resources as gaps.
 
-    1. Verify environment variables match expected values:
-       - BIAN_API_BASE_URL should be: https://virtserver.swaggerhub.com/B154/BIAN/CreditCard/13.0.0
-       - SPRING_PROFILES_ACTIVE should be: production
-       - SPRING_H2_CONSOLE_ENABLED should be: false
+    1. On the backend's active, traffic-serving revision, verify exactly one
+       value for each expected environment variable:
+       - BIAN_API_BASE_URL: https://virtserver.swaggerhub.com/B154/BIAN/CreditCard/13.0.0
+       - SPRING_PROFILES_ACTIVE: production
+       - SPRING_H2_CONSOLE_ENABLED: false
+       Do not print secrets or registry credentials.
 
-    2. Verify container resource limits:
-       - Backend: 0.5 vCPU, 1GB memory
-       - Frontend: 0.25 vCPU, 0.5GB memory
+    2. Verify container resource limits and other Terraform-managed settings:
+       - Backend: 0.5 vCPU, 1Gi memory, 2-3 replicas, external HTTPS ingress on 8080
+       - Frontend: 0.25 vCPU, 0.5Gi memory, 1-3 replicas, external HTTPS ingress on 80
+       - Both: Single revision mode, 100% traffic to latest revision,
+         registry server in the same resource group, and expected probes.
+       Compare against infra/terraform/main.tf when repository values change.
 
     3. For each app, record its configured image and the image, creation time,
        and traffic weight of its active revision. Compare the image tag or digest
@@ -36,6 +47,8 @@ spec:
        health-check-disabled rollback in sre/scripts/chaos-engineering.sh.
        If still present but absent from IaC, report only a low-risk
        source-of-truth gap; do not call it an outage or unexplained drift.
+       Report each matched field, confirmed mismatch and check not possible;
+       this targeted check is not a full Terraform state refresh/plan.
 
     5. For a confirmed mismatch, check equivalent open GitHub issues first.
        Comment with new evidence on a matching issue instead of opening a
